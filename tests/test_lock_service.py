@@ -13,11 +13,15 @@ Covers all verification scenarios required in Section 12:
 
 from multiprocessing import Process, Queue
 from pathlib import Path
+import json
 import shutil
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -26,13 +30,15 @@ if str(PROJECT_ROOT) not in sys.path:
 from client import run_client_worker, run_crashing_client
 from config import LockServiceConfig
 from exceptions import LockAcquisitionError, LockOwnershipError, LockReleaseError
-from lock_manager import DistributedLockManager, lock, unlock
+from lock_manager import DistributedLockManager, _HeldLock, lock, unlock
+from main import parse_args, should_run_server
 from resource_store import (
     read_operation_history,
     read_shared_state,
     reset_shared_store,
     verify_no_overlapping_critical_sections,
 )
+from web_server import create_http_server
 
 
 def _hold_lock_in_child(
@@ -287,6 +293,96 @@ class TestDistributedLockService(unittest.TestCase):
         broken_manager = DistributedLockManager(broken_config)
         with self.assertRaises(LockAcquisitionError):
             broken_manager.lock("res", "Client-A", timeout=0.5, verbose=False)
+
+    def test_foreign_pid_active_lock_is_ignored(self) -> None:
+        fake_path = self.config.locks_dir / "inherited_res.lock"
+        fake_meta = self.config.locks_dir / "inherited_res.meta.json"
+        self.manager._active_locks["inherited_res"] = _HeldLock(
+            resource_name="inherited_res",
+            safe_name="inherited_res",
+            client_id="Parent-Client",
+            pid=-99999,
+            fd=-1,
+            lock_path=fake_path,
+            meta_path=fake_meta,
+            acquired_at="2026-01-01T00:00:00.000+00:00",
+        )
+        self.assertFalse(self.manager.is_locked("inherited_res"))
+        res = self.manager.unlock("inherited_res", "Parent-Client", verbose=False)
+        self.assertFalse(res.success)
+        self.assertEqual(res.status, "NOT_LOCKED")
+
+    def test_main_server_mode_detection(self) -> None:
+        self.assertFalse(should_run_server(parse_args([]), {}))
+        self.assertTrue(should_run_server(parse_args([]), {"PORT": "10000"}))
+        self.assertTrue(should_run_server(parse_args(["--serve"]), {}))
+        self.assertFalse(should_run_server(parse_args(["--demo", "mutex"]), {"PORT": "10000"}))
+
+    def test_web_server_endpoints_and_lock_lifecycle(self) -> None:
+        server = create_http_server(host="127.0.0.1", port=0, config=self.config)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base_url = f"http://127.0.0.1:{port}"
+
+        def _request(method: str, path: str, payload: dict | None = None) -> tuple[int, dict | str]:
+            data = json.dumps(payload).encode("utf-8") if payload is not None else None
+            headers = {"Content-Type": "application/json"} if payload is not None else {}
+            req = Request(f"{base_url}{path}", data=data, headers=headers, method=method)
+            try:
+                with urlopen(req, timeout=5) as resp:
+                    raw = resp.read().decode("utf-8")
+                    ctype = resp.headers.get("Content-Type", "")
+                    return resp.status, (json.loads(raw) if "application/json" in ctype else raw)
+            except HTTPError as exc:
+                raw = exc.read().decode("utf-8")
+                return exc.code, json.loads(raw)
+
+        try:
+            code, health = _request("GET", "/health")
+            self.assertEqual(code, 200)
+            self.assertEqual(health["status"], "ok")
+
+            code, html_body = _request("GET", "/")
+            self.assertEqual(code, 200)
+            self.assertIn("Mini ZooKeeper", html_body)
+
+            code, status_data = _request("GET", "/api/status")
+            self.assertEqual(code, 200)
+            self.assertEqual(status_data["service"], "mini-zookeeper")
+
+            code, acq = _request(
+                "POST",
+                "/api/lock",
+                {"resource_name": "web_res", "client_id": "Web-A", "timeout": 1.0},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(acq["success"])
+            self.assertEqual(acq["status"], "ACQUIRED")
+
+            code, denied = _request(
+                "POST",
+                "/api/unlock",
+                {"resource_name": "web_res", "client_id": "Web-B"},
+            )
+            self.assertEqual(code, 403)
+            self.assertEqual(denied["status"], "UNAUTHORIZED")
+
+            code, rel = _request(
+                "POST",
+                "/api/unlock",
+                {"resource_name": "web_res", "client_id": "Web-A"},
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(rel["status"], "RELEASED")
+
+            code, reset = _request("POST", "/api/reset", {"resource_name": "web_res"})
+            self.assertEqual(code, 200)
+            self.assertTrue(reset["success"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2.0)
 
 
 if __name__ == "__main__":

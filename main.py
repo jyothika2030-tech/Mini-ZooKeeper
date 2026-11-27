@@ -9,14 +9,16 @@ Usage:
     python main.py
     python main.py --timeout 3.0 --hold 1.0
     python main.py --demo mutex
+    python main.py --serve --port 8000
 """
 
 from __future__ import annotations
 
 import argparse
 from multiprocessing import Process, Queue
+import os
 import time
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from config import DEFAULT_CONFIG, LockServiceConfig
 from client import run_client_worker, run_crashing_client
@@ -227,15 +229,15 @@ def demo_crash_recovery(config: LockServiceConfig = DEFAULT_CONFIG) -> None:
     print(f"Recovery summary: {recovery_q.get()}", flush=True)
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Distributed Lock Service (Mini ZooKeeper) Demonstration"
     )
     parser.add_argument(
         "--demo",
         choices=["all", "mutex", "timeout", "invalid-unlock", "crash"],
-        default="all",
-        help="Select which demonstration scenario to execute (default: all).",
+        default=None,
+        help="Select which demonstration scenario to execute (default: all in CLI mode).",
     )
     parser.add_argument(
         "--timeout",
@@ -249,21 +251,67 @@ def parse_args() -> argparse.Namespace:
         default=1.0,
         help="Critical-section work duration in seconds for Demo 1.",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--serve",
+        action="store_true",
+        help="Run the HTTP web dashboard and API server (auto-enabled when PORT is set).",
+    )
+    parser.add_argument(
+        "--host",
+        default=None,
+        help="Host interface to bind in server mode (default: 0.0.0.0 if PORT is set, else 127.0.0.1).",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="Port to listen on in server mode (default: $PORT or 8000).",
+    )
+    return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
+def should_run_server(
+    args: argparse.Namespace,
+    environ: Mapping[str, str] = os.environ,
+) -> bool:
+    """Return True when main.py should start the long-lived HTTP server."""
+    if args.serve:
+        return True
+    has_port_env = bool(environ.get("PORT", "").strip())
+    return args.demo is None and has_port_env
+
+
+def run_demos(
+    demo: str = "all",
+    timeout: float = DEFAULT_CONFIG.default_timeout,
+    hold: float = 1.0,
+    config: LockServiceConfig = DEFAULT_CONFIG,
+) -> None:
+    """Execute one or all CLI demonstration scenarios."""
+    ensure_directories(config)
+
+    if demo in ("all", "mutex"):
+        demo_mutual_exclusion(timeout=timeout, hold_duration=hold, config=config)
+    if demo in ("all", "timeout"):
+        demo_timeout(config=config)
+    if demo in ("all", "invalid-unlock"):
+        demo_invalid_unlock(config=config)
+    if demo in ("all", "crash"):
+        demo_crash_recovery(config=config)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    args = parse_args(argv)
     ensure_directories(DEFAULT_CONFIG)
 
-    if args.demo in ("all", "mutex"):
-        demo_mutual_exclusion(timeout=args.timeout, hold_duration=args.hold)
-    if args.demo in ("all", "timeout"):
-        demo_timeout()
-    if args.demo in ("all", "invalid-unlock"):
-        demo_invalid_unlock()
-    if args.demo in ("all", "crash"):
-        demo_crash_recovery()
+    if should_run_server(args):
+        from web_server import run_server
+
+        run_server(host=args.host, port=args.port, config=DEFAULT_CONFIG)
+        return
+
+    selected_demo = args.demo or "all"
+    run_demos(demo=selected_demo, timeout=args.timeout, hold=args.hold, config=DEFAULT_CONFIG)
 
 
 if __name__ == "__main__":

@@ -109,15 +109,35 @@ class DistributedLockManager:
         except (OSError, json.JSONDecodeError):
             return None
 
+    def _get_owned_lock_for_current_pid(self, safe_name: str) -> _HeldLock | None:
+        """Return active lock only if it belongs to the current OS process.
+
+        On POSIX systems using fork-based multiprocessing, child processes
+        inherit `_active_locks` from the parent; ignoring foreign-PID entries
+        prevents a child from mistakenly unlocking or reporting a parent's lock.
+        """
+        held = self._active_locks.get(safe_name)
+        if held is not None and held.pid != os.getpid():
+            self._active_locks.pop(safe_name, None)
+            return None
+        return held
+
     @staticmethod
     def _write_metadata(meta_path: Path, payload: dict[str, Any]) -> None:
-        """Write lock owner metadata to the JSON sidecar file."""
+        """Write lock owner metadata atomically to the JSON sidecar file."""
+        tmp_path = meta_path.with_name(f".{meta_path.name}.{os.getpid()}.tmp")
         try:
-            with meta_path.open("w", encoding="utf-8") as fh:
+            with tmp_path.open("w", encoding="utf-8") as fh:
                 json.dump(payload, fh, indent=2)
                 fh.flush()
                 os.fsync(fh.fileno())
+            os.replace(tmp_path, meta_path)
         except OSError as exc:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
             raise LockStorageError(
                 f"Failed to write lock metadata '{meta_path}': {exc}"
             ) from exc
@@ -332,7 +352,7 @@ class DistributedLockManager:
                 message=str(exc),
             )
 
-        held = self._active_locks.get(safe_name)
+        held = self._get_owned_lock_for_current_pid(safe_name)
         if held is not None:
             if held.client_id != client_id:
                 msg = (
@@ -415,7 +435,7 @@ class DistributedLockManager:
     def is_locked(self, resource_name: str) -> bool:
         """Check at the OS level whether `resource_name` is currently locked."""
         safe_name = sanitize_resource_name(resource_name)
-        if safe_name in self._active_locks:
+        if self._get_owned_lock_for_current_pid(safe_name) is not None:
             return True
 
         lock_path = get_lock_file_path(resource_name, self.config.locks_dir)
@@ -444,7 +464,11 @@ class DistributedLockManager:
 
     def release_all_owned(self, verbose: bool = False) -> None:
         """Release all locks currently held by this process (for cleanup)."""
+        current_pid = os.getpid()
         for held in list(self._active_locks.values()):
+            if held.pid != current_pid:
+                self._active_locks.pop(held.safe_name, None)
+                continue
             try:
                 self.unlock(
                     held.resource_name,
