@@ -1,0 +1,64 @@
+[10:27:54.622] [Client-A | PID 16372] Requesting lock on 'shared_inventory' (iteration 1/1, timeout=5.00s).
+[10:27:54.631] [Client-A | PID 16372] ACQUIRED lock on 'shared_inventory' (wait_time=0.000s, lock_file='shared_inventory.lock').
+[10:27:54.631] [Client-A | PID 16372] ENTERING critical section on 'shared_inventory' (work duration=1.00s)...
+[10:27:54.818] [Client-B | PID 6000] Requesting lock on 'shared_inventory' (iteration 1/1, timeout=5.00s).
+[10:27:54.841] [Client-B | PID 6000] WAITING for lock on 'shared_inventory' (held by 'Client-A' (PID 16372), timeout=5.00s)...
+[10:27:55.643] [Client-A | PID 16372] EXITING critical section (counter 0 -> 1).
+[10:27:55.650] [Client-A | PID 16372] RELEASED lock on 'shared_inventory'.
+[10:27:55.683] [Client-B | PID 6000] ACQUIRED lock on 'shared_inventory' (wait_time=0.844s, lock_file='shared_inventory.lock').
+[10:27:55.685] [Client-B | PID 6000] ENTERING critical section on 'shared_inventory' (work duration=1.00s)...
+[10:27:56.700] [Client-B | PID 6000] EXITING critical section (counter 1 -> 2).
+[10:27:56.702] [Client-B | PID 6000] RELEASED lock on 'shared_inventory'.
+[10:27:57.217] [Client-A | PID 22204] Requesting lock on 'timeout_resource' (iteration 1/1, timeout=3.00s).
+[10:27:57.228] [Client-A | PID 22204] ACQUIRED lock on 'timeout_resource' (wait_time=0.000s, lock_file='timeout_resource.lock').
+[10:27:57.229] [Client-A | PID 22204] ENTERING critical section on 'timeout_resource' (work duration=1.40s)...
+[10:27:57.428] [Client-B | PID 21420] Requesting lock on 'timeout_resource' (iteration 1/1, timeout=0.50s).
+[10:27:57.433] [Client-B | PID 21420] WAITING for lock on 'timeout_resource' (held by 'Client-A' (PID 22204), timeout=0.50s)...
+[10:27:57.930] [Client-B | PID 21420] TIMEOUT acquiring lock on 'timeout_resource' after 0.500s (max timeout=0.50s). Ownership NOT granted.
+[10:27:57.930] [Client-B | PID 21420] Skipped critical section because lock was NOT granted (status=TIMEOUT, waited=0.500s).
+[10:27:58.637] [Client-A | PID 22204] EXITING critical section (counter 0 -> 1).
+[10:27:58.643] [Client-A | PID 22204] RELEASED lock on 'timeout_resource'.
+[10:27:58.722] [Client-A | PID 11276] ACQUIRED lock on 'ownership_resource' (wait_time=0.016s, lock_file='ownership_resource.lock').
+[10:27:59.262] [Client-B | PID 22692] UNLOCK DENIED for 'ownership_resource': 'Client-B' (PID 22692) does not own this lock (currently held by 'Client-A' (PID 11276)).
+[10:27:59.320] [Client-A | PID 11276] RELEASED lock on 'ownership_resource'.
+[10:27:59.801] [Crashing-Client | PID 22616] ACQUIRED lock on 'crash_recovery_resource' (wait_time=0.016s, lock_file='crash_recovery_resource.lock').
+[10:28:00.102] [Crashing-Client | PID 22616] CRASHING unexpectedly while holding lock on 'crash_recovery_resource' (without calling unlock)!
+[10:28:00.156] [Coordinator | PID 11276] Crashing-Client terminated with OS exit code 1.
+[10:28:00.798] [Client-Recovery | PID 23876] Requesting lock on 'crash_recovery_resource' (iteration 1/1, timeout=2.00s).
+[10:28:00.803] [Client-Recovery | PID 23876] Recovered lock 'crash_recovery_resource' after unexpected termination of previous owner 'Crashing-Client' (PID 22616).
+[10:28:00.807] [Client-Recovery | PID 23876] ACQUIRED lock on 'crash_recovery_resource' (wait_time=0.000s, lock_file='crash_recovery_resource.lock').
+[10:28:00.808] [Client-Recovery | PID 23876] ENTERING critical section on 'crash_recovery_resource' (work duration=0.20s)...
+[10:28:01.018] [Client-Recovery | PID 23876] EXITING critical section (counter 0 -> 1).
+[10:28:01.027] [Client-Recovery | PID 23876] RELEASED lock on 'crash_recovery_resource'.
+[10:31:52.061] [Client-A | PID 1720] Requesting lock on 'shared_inventory' (iteration 1/1, timeout=5.00s).
+[10:31:52.069] [Client-A | PID 1720] ACQUIRED lock on 'shared_inventory' (wait_time=0.000s, lock_file='shared_inventory.lock').
+[10:31:52.069] [Client-A | PID 1720] ENTERING critical section on 'shared_inventory' (work duration=1.00s)...
+[10:31:52.249] [Client-B | PID 22028] Requesting lock on 'shared_inventory' (iteration 1/1, timeout=5.00s).
+[10:31:52.257] [Client-B | PID 22028] WAITING for lock on 'shared_inventory' (held by 'Client-A' (PID 1720), timeout=5.00s)...
+[10:31:53.077] [Client-A | PID 1720] EXITING critical section (counter 0 -> 1).
+[10:31:53.083] [Client-A | PID 1720] RELEASED lock on 'shared_inventory'.
+[10:31:53.170] [Client-B | PID 22028] ACQUIRED lock on 'shared_inventory' (wait_time=0.906s, lock_file='shared_inventory.lock').
+[10:31:53.173] [Client-B | PID 22028] ENTERING critical section on 'shared_inventory' (work duration=1.00s)...
+[10:31:54.186] [Client-B | PID 22028] EXITING critical section (counter 1 -> 2).
+[10:31:54.191] [Client-B | PID 22028] RELEASED lock on 'shared_inventory'.
+[10:31:54.772] [Client-A | PID 12524] Requesting lock on 'timeout_resource' (iteration 1/1, timeout=3.00s).
+[10:31:54.779] [Client-A | PID 12524] ACQUIRED lock on 'timeout_resource' (wait_time=0.000s, lock_file='timeout_resource.lock').
+[10:31:54.779] [Client-A | PID 12524] ENTERING critical section on 'timeout_resource' (work duration=1.40s)...
+[10:31:54.971] [Client-B | PID 23488] Requesting lock on 'timeout_resource' (iteration 1/1, timeout=0.50s).
+[10:31:54.984] [Client-B | PID 23488] WAITING for lock on 'timeout_resource' (held by 'Client-A' (PID 12524), timeout=0.50s)...
+[10:31:55.475] [Client-B | PID 23488] TIMEOUT acquiring lock on 'timeout_resource' after 0.500s (max timeout=0.50s). Ownership NOT granted.
+[10:31:55.475] [Client-B | PID 23488] Skipped critical section because lock was NOT granted (status=TIMEOUT, waited=0.500s).
+[10:31:56.190] [Client-A | PID 12524] EXITING critical section (counter 0 -> 1).
+[10:31:56.197] [Client-A | PID 12524] RELEASED lock on 'timeout_resource'.
+[10:31:56.317] [Client-A | PID 12676] ACQUIRED lock on 'ownership_resource' (wait_time=0.015s, lock_file='ownership_resource.lock').
+[10:31:56.784] [Client-B | PID 5172] UNLOCK DENIED for 'ownership_resource': 'Client-B' (PID 5172) does not own this lock (currently held by 'Client-A' (PID 12676)).
+[10:31:56.820] [Client-A | PID 12676] RELEASED lock on 'ownership_resource'.
+[10:31:57.209] [Crashing-Client | PID 748] ACQUIRED lock on 'crash_recovery_resource' (wait_time=0.000s, lock_file='crash_recovery_resource.lock').
+[10:31:57.511] [Crashing-Client | PID 748] CRASHING unexpectedly while holding lock on 'crash_recovery_resource' (without calling unlock)!
+[10:31:57.526] [Coordinator | PID 12676] Crashing-Client terminated with OS exit code 1.
+[10:31:58.124] [Client-Recovery | PID 25724] Requesting lock on 'crash_recovery_resource' (iteration 1/1, timeout=2.00s).
+[10:31:58.130] [Client-Recovery | PID 25724] Recovered lock 'crash_recovery_resource' after unexpected termination of previous owner 'Crashing-Client' (PID 748).
+[10:31:58.135] [Client-Recovery | PID 25724] ACQUIRED lock on 'crash_recovery_resource' (wait_time=0.000s, lock_file='crash_recovery_resource.lock').
+[10:31:58.138] [Client-Recovery | PID 25724] ENTERING critical section on 'crash_recovery_resource' (work duration=0.20s)...
+[10:31:58.347] [Client-Recovery | PID 25724] EXITING critical section (counter 0 -> 1).
+[10:31:58.352] [Client-Recovery | PID 25724] RELEASED lock on 'crash_recovery_resource'.
