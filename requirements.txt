@@ -1,0 +1,9 @@
+﻿# Distributed Lock Service (Mini ZooKeeper)
+# -----------------------------------------
+# Requires Python 3.10+
+# All runtime and test modules (pathlib, multiprocessing, msvcrt/fcntl,
+# json, csv, unittest) are included in the Python 3 standard library.
+# No external third-party packages are required.
+#
+# Optional: uncomment below if you prefer running tests with pytest instead of unittest
+# pytest>=7.0.0
